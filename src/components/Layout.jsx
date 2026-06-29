@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Outlet } from 'react-router-dom'
-
-// TODO: wire to useCart() from CartContext (Task 4)
-const cartCount = 0
+import { useCart } from '../context/CartContext.jsx'
 
 function Layout() {
+  const { totalQuantity: cartCount } = useCart()
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
       <header className="bg-white shadow-sm sticky top-0 z-10">
