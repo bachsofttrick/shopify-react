@@ -26,7 +26,15 @@ async function shopifyFetch(query, variables = {}) {
     throw new Error(`Shopify fetch failed: ${res.status} ${res.statusText}`);
   }
 
-  return res.json();
+  const json = await res.json();
+
+  // Storefront API returns HTTP 200 with a top-level `errors` array for
+  // query-level failures (invalid input, missing access scope, etc.).
+  if (json.errors?.length) {
+    throw new Error(`Shopify GraphQL error: ${json.errors[0].message}`);
+  }
+
+  return json;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,6 +115,10 @@ const CART_CREATE_MUTATION = /* GraphQL */ `
         id
         checkoutUrl
       }
+      userErrors {
+        field
+        message
+      }
     }
   }
 `;
@@ -130,6 +142,10 @@ const CART_LINES_ADD_MUTATION = /* GraphQL */ `
             }
           }
         }
+      }
+      userErrors {
+        field
+        message
       }
     }
   }
@@ -180,6 +196,10 @@ export async function createCart() {
 
   try {
     const { data } = await shopifyFetch(CART_CREATE_MUTATION);
+    const userErrors = data?.cartCreate?.userErrors ?? [];
+    if (userErrors.length) {
+      throw new Error(`cartCreate userError: ${userErrors[0].message}`);
+    }
     return data?.cartCreate?.cart ?? null;
   } catch (err) {
     console.error('[shopify] createCart error:', err);
@@ -198,6 +218,10 @@ export async function addToCart(cartId, lines) {
 
   try {
     const { data } = await shopifyFetch(CART_LINES_ADD_MUTATION, { cartId, lines });
+    const userErrors = data?.cartLinesAdd?.userErrors ?? [];
+    if (userErrors.length) {
+      throw new Error(`cartLinesAdd userError: ${userErrors[0].message}`);
+    }
     return data?.cartLinesAdd?.cart ?? null;
   } catch (err) {
     console.error('[shopify] addToCart error:', err);
